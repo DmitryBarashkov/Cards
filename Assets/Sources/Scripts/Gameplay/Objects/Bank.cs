@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
+using Cards.Services;
+using Cysharp.Threading.Tasks;
 using DG.Tweening;
 using UnityEngine;
 using Zenject;
@@ -11,19 +12,20 @@ namespace Cards.Gameplay
     public class Bank : MonoBehaviour
     {
         [SerializeField] private List<CardCell> _cells;
+        [SerializeField] private float _duration = 0.15f;
 
         [Inject] private LevelState _state;
         [Inject] private Level _level;
         [Inject] private Field _field;
         [Inject] private CardFactory _factory;
+        [Inject] private AnimationService _animationService;
         [Inject] private IAudioService _audioService;
 
         private List<Card> _cards = new ();
 
-        private Card[] _cardsToRemove;
+        private List<Card> _cardsToRemove = new ();
         private Sequence _mainSequence;
 
-        private float _duration = 0.2f;
         private float _upScale = 1.25f;
         private float _downScale = 0.1f;
 
@@ -47,6 +49,7 @@ namespace Cards.Gameplay
         {
             _rectTransform = GetComponent<RectTransform>();
             _rectTransform.sizeDelta = new Vector2(_rectTransform.sizeDelta.x, _factory.PureHeight * 1.5f);
+            _animationService.AddSequence(_mainSequence);
         }
 
         public void AddNewCard(Card card)
@@ -96,14 +99,11 @@ namespace Cards.Gameplay
                 _level.ShowWinScreen();
         }
 
-        public async Task<Transform> GetEmptyCellTransform()
+        public async UniTask<Transform> GetEmptyCellTransform()
         {
-            if (_mainSequence != null)
-            {
-                _mainSequence.Complete();
+            _mainSequence?.Complete();
 
-                await SequenceCallback();
-            }
+            await SetCards();
 
             foreach (var cell in _cells)
             {
@@ -117,7 +117,10 @@ namespace Cards.Gameplay
         private void TryClearSimilarCards()
         {
             if (_cards.Count < _similarCount)
+            {
+                SetCards().Forget();
                 return;
+            }
 
             var matchGroup = _cards
                 .GroupBy(card => card.Id)
@@ -126,7 +129,7 @@ namespace Cards.Gameplay
             if (matchGroup == null)
                 return;
 
-            _cardsToRemove = matchGroup.ToArray();
+            _cardsToRemove = matchGroup.ToList();
 
             _mainSequence = DOTween.Sequence();
 
@@ -144,7 +147,8 @@ namespace Cards.Gameplay
 
             _mainSequence.OnComplete(async () =>
             {
-                await SequenceCallback();
+                ClearCards();
+                SetCards().Forget();
 
                 _state.CardsCount.Value -= _similarCount;
             });
@@ -152,23 +156,31 @@ namespace Cards.Gameplay
 
         private void SetCardsInCells()
         {
+            _mainSequence?.Complete();
+            _mainSequence = DOTween.Sequence();
+
             for (int i = 0; i < _cards.Count; i++)
             {
                 _cards[i].transform.SetParent(_cells[i].transform);
-                _cards[i].transform.localPosition = Vector3.zero;
+                _mainSequence
+                    .Join(_cards[i].transform.DOMove(_cells[i].transform.position, _duration)
+                    .SetEase(Ease.OutQuad));
             }
 
             ClearLastMove();
         }
 
-        private async Task SequenceCallback()
+        private void ClearCards()
         {
             foreach (Card card in _cardsToRemove)
                 Destroy(card.gameObject);
 
-            Array.Resize(ref _cardsToRemove, 0);
+            _cardsToRemove.Clear();
+        }
 
-            await Task.Yield();
+        private async UniTask SetCards()
+        {
+            await UniTask.Yield();
 
             if (_cards.Count > 0)
                 SetCardsInCells();

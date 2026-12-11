@@ -1,7 +1,7 @@
+using System.Collections.Generic;
 using Cards.Gameplay;
 using Cards.Services;
 using Cards.UI;
-using System.Collections.Generic;
 using TMPro;
 using UI;
 using UnityEngine;
@@ -80,12 +80,9 @@ namespace Cards.Installers
 
         private void BindServices()
         {
-            Container.BindInterfacesAndSelfTo<ShopService>()
-                .AsSingle()
-                .NonLazy();
+            Container.Bind<ShopService>().AsSingle().NonLazy();
 
-            Container.BindInterfacesAndSelfTo<UIService>()
-                .AsSingle()
+            Container.Bind<UIService>().AsSingle()
                 .NonLazy();
 
             Container.BindInterfacesAndSelfTo<SizeAdapter>()
@@ -100,6 +97,8 @@ namespace Cards.Installers
             .AsSingle()
             .WithArguments(_advCountText)
             .NonLazy();
+
+            Container.Bind<AnimationService>().AsSingle().NonLazy();
 
             Container.BindFactory<Transform, GameObject, UIScreen, UIScreen.Factory>()
                 .FromMethod((container, parent, prefab) =>

@@ -131,6 +131,8 @@ namespace Cards.Gameplay
             if (childCount <= 1)
                 return;
 
+            _input.Deactivate();
+
             List<Transform> cards = new List<Transform>();
             List<Vector3> positions = new List<Vector3>();
             List<int> siblingIndices = new List<int>();
@@ -173,6 +175,7 @@ namespace Cards.Gameplay
             shuffleSequence.OnComplete(() =>
             {
                 UpdateCardsHighlight();
+                _input.Activate();
             });
         }
 

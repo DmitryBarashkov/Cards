@@ -1,6 +1,8 @@
 using System;
-using System.Threading.Tasks;
+using Cards.Services;
+using Cysharp.Threading.Tasks;
 using DG.Tweening;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using Zenject;
@@ -9,13 +11,16 @@ using static Cards.Databases.CardsDatabase;
 
 namespace Cards.Gameplay
 {
-    public class Card : UIButton
+    public class Card : UIButton, IDisposable
     {
         private readonly Color _darkenedColor = new Color32(161, 161, 161, 255);
 
+        [SerializeField] private Canvas _overrideCanvas;
         [SerializeField] private Image _image;
         [SerializeField] private Image _background;
         [SerializeField] private ParticleSystem _moveEffect;
+
+        [Header("Настройки анимации карточки")]
         [SerializeField] private float _moveDuration = 0.4f;
         [SerializeField] private float _installDuration = 0.3f;
 
@@ -32,12 +37,15 @@ namespace Cards.Gameplay
         private Bank _bank;
         private Transform _gameplayContainer;
 
+        private AnimationService _animationService;
+
         private int _id;
         private bool _inBank = false;
         private bool _isCleared = false;
         private Color _normalColor;
 
         private Vector3 _initialPosition;
+        private Sequence _mainSequence;
 
         public RectTransform RectTransform => _rectTransform;
 
@@ -46,13 +54,16 @@ namespace Cards.Gameplay
         public bool IsCleared => _isCleared;
 
         [Inject]
-        public void Construct(InputService input, Field field, Bank bank, GameplayContainer gameplayContainer)
+        public void Construct(Field field, Bank bank, GameplayContainer gameplayContainer, AnimationService animationService)
         {
             _field = field;
             _bank = bank;
             _gameplayContainer = gameplayContainer.transform;
-            _normalColor = _background.color;
+            _animationService = animationService;
 
+            _animationService.AddSequence(_mainSequence);
+
+            _normalColor = _background.color;
             _moveEffect.Stop();
         }
 
@@ -60,7 +71,9 @@ namespace Cards.Gameplay
         {
             if (_field.IsCardOverlapped(this))
             {
-                _rectTransform.DOShakeAnchorPos(_shakeDuration, _shakeStrength, _vibrato, _randomness, _snapping, _fadeOut, _shakeRandomnessMode);
+                _mainSequence?.Kill();
+                _mainSequence = DOTween.Sequence().Append(_rectTransform.
+                    DOShakeAnchorPos(_shakeDuration, _shakeStrength, _vibrato, _randomness, _snapping, _fadeOut, _shakeRandomnessMode));
                 _audioService.PlaySound(SoundType.CardBlocked);
             }
             else
@@ -89,19 +102,35 @@ namespace Cards.Gameplay
                 throw new ArgumentException("У карточки нет исходной позиции");
 
             _rectTransform.SetParent(_gameplayContainer.transform);
-            _rectTransform.DOMove(_initialPosition, _moveDuration).SetEase(Ease.OutQuad).OnComplete(() =>
-            {
-                _rectTransform.SetParent(_field.transform);
-                _rectTransform.SetAsLastSibling();
+            _mainSequence?.Kill();
 
-                _field.AddCard(this);
-                _inBank = false;
-            });
+            _mainSequence = DOTween.Sequence().Append(
+                _rectTransform.DOMove(_initialPosition, _moveDuration)
+                .SetEase(Ease.OutQuad)
+                .OnComplete(() =>
+                {
+                    _rectTransform.SetParent(_field.transform);
+                    _rectTransform.SetAsLastSibling();
+                    SwitchOverrideCanvas(false);
+
+                    _field.AddCard(this);
+                    _inBank = false;
+                }));
         }
 
         public void ToggleHighlight(bool isNeedHighlight)
         {
             _background.color = isNeedHighlight ? _normalColor : _darkenedColor;
+        }
+
+        public void SwitchOverrideCanvas(bool value)
+        {
+            _overrideCanvas.overrideSorting = value;
+        }
+
+        public void Dispose()
+        {
+            _mainSequence?.Kill();
         }
 
         private void ExecuteCardAction()
@@ -110,7 +139,6 @@ namespace Cards.Gameplay
             {
                 _moveEffect.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 _moveEffect.Play();
-                _audioService.PlaySound(SoundType.CardClick);
 
                 _field.DeleteCard(this);
 
@@ -123,14 +151,31 @@ namespace Cards.Gameplay
             if (_bank == null || _bank.IsFull)
                 return;
 
-            Vector3 lastPosition = transform.position;
+            _animationService.CompleteAllSequences();
+
             Transform emptyCellTransform = await _bank.GetEmptyCellTransform();
 
+            PerformCardMoveAnimation(emptyCellTransform);
+        }
+
+        private void PerformCardMoveAnimation(Transform emptyCellTransform)
+        {
+            Vector3 lastPosition = transform.position;
+
             _initialPosition = transform.position;
-            _rectTransform.SetParent(_gameplayContainer.transform);
+            _rectTransform.SetParent(emptyCellTransform);
+            SwitchOverrideCanvas(true);
 
             _audioService.PlaySound(SoundType.CardMove);
-            _rectTransform.DOMove(emptyCellTransform.position, _moveDuration)
+            _mainSequence?.Kill();
+
+            Sequence installSequence = DOTween.Sequence()
+                .Append(_rectTransform.DOScale(new Vector3(0.8f, 0.8f, 1f), _installDuration))
+                .Join(_rectTransform.DORotate(Vector3.zero, _installDuration).SetEase(Ease.OutBack))
+                .Join(_rectTransform.DOScale(Vector3.one, _installDuration).SetEase(Ease.OutBack));
+
+            _mainSequence = DOTween.Sequence()
+                .Append(_rectTransform.DOMove(emptyCellTransform.position, _moveDuration)
                 .SetEase(Ease.OutQuad)
                 .OnUpdate(() =>
                 {
@@ -148,27 +193,15 @@ namespace Cards.Gameplay
                 .OnComplete(() =>
                 {
                     _moveEffect.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                    _rectTransform.SetParent(emptyCellTransform);
-
-                    _audioService.PlaySound(SoundType.CardSetBank);
-                    PerformBankInstallAnimation();
-
+                    _rectTransform.localRotation = Quaternion.Euler(0, 0, 5f);
+                }))
+                .Append(installSequence)
+                .OnComplete(() =>
+                {
+                    _bank.AddNewCard(this);
+                    _inBank = true;
                     _bank.CheckSimilarCards();
                 });
-
-            _bank.AddNewCard(this);
-            _inBank = true;
-        }
-
-        private void PerformBankInstallAnimation()
-        {
-            _rectTransform.DOComplete();
-
-            _rectTransform.localRotation = Quaternion.Euler(0, 0, 5f);
-
-            _rectTransform.DOScale(new Vector3(0.8f, 0.8f, 1f), _installDuration);
-            _rectTransform.DORotate(Vector3.zero, _installDuration).SetEase(Ease.OutBack);
-            _rectTransform.DOScale(Vector3.one, _installDuration).SetEase(Ease.OutBack);
         }
     }
 }

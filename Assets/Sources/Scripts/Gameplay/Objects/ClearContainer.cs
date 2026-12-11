@@ -36,6 +36,7 @@ public class ClearContainer : MonoBehaviour
             .OnComplete(() =>
             {
                 card.SetCleared();
+                card.SwitchOverrideCanvas(false);
             });
     }
 

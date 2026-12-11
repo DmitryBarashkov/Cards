@@ -5037,6 +5037,8 @@ GameObject:
   m_Component:
   - component: {fileID: 6061180414050042351}
   - component: {fileID: 587928864206007098}
+  - component: {fileID: 6108927514366950426}
+  - component: {fileID: 3328722692642346190}
   - component: {fileID: 6569227234916279187}
   - component: {fileID: 8204900056688693431}
   - component: {fileID: 3830667389920988677}
@@ -5077,6 +5079,46 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8361350945708550864}
   m_CullTransparentMesh: 1
+--- !u!223 &6108927514366950426
+Canvas:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8361350945708550864}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_RenderMode: 2
+  m_Camera: {fileID: 0}
+  m_PlaneDistance: 100
+  m_PixelPerfect: 0
+  m_ReceivesEvents: 1
+  m_OverrideSorting: 0
+  m_OverridePixelPerfect: 0
+  m_SortingBucketNormalizedSize: 0
+  m_VertexColorAlwaysGammaSpace: 0
+  m_AdditionalShaderChannelsFlag: 0
+  m_UpdateRectTransformForStandalone: 0
+  m_SortingLayerID: 0
+  m_SortingOrder: 100
+  m_TargetDisplay: 0
+--- !u!114 &3328722692642346190
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8361350945708550864}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc42784cf147c0c48a680349fa168899, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_IgnoreReversedGraphics: 1
+  m_BlockingObjects: 0
+  m_BlockingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
 --- !u!114 &6569227234916279187
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5153,11 +5195,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 84ea4165112761648aaa5e706a55cfcb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  _overrideCanvas: {fileID: 6108927514366950426}
   _image: {fileID: 224802522888185579}
   _background: {fileID: 1816597484289518761}
   _moveEffect: {fileID: 4298170054666785839}
-  _moveDuration: 0.4
-  _installDuration: 0.3
+  _moveDuration: 0.2
+  _installDuration: 0.15
   _shakeDuration: 0.2
   _shakeStrength: {x: 5, y: 5, z: 0}
   _vibrato: 25

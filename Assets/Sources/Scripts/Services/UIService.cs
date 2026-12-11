@@ -3,7 +3,7 @@ using Cards.UI;
 using UnityEngine;
 using Zenject;
 
-public class UIService
+public sealed class UIService
 {
     private readonly Dictionary<Component, GameObject> _cachedWindows = new ();
 
