@@ -19,13 +19,11 @@ namespace Cards.Gameplay
 
         private CardsDatabase _database;
         private CardFactory _factory;
-        private Card _card;
         private InputService _input;
         private UIService _uiService;
         private IAudioService _audioService;
 
         private int _centerCoefficient = 2;
-        private float _sizeMultiplier = 0.85f;
 
         public int CardsCount => _activeCards.Count;
 
@@ -135,41 +133,43 @@ namespace Cards.Gameplay
 
             List<Transform> cards = new List<Transform>();
             List<Vector3> positions = new List<Vector3>();
-            List<int> siblingIndices = new List<int>();
 
             for (int i = 1; i <= childCount; i++)
             {
                 Transform card = _cardsContainer.GetChild(i);
-
                 cards.Add(card);
                 positions.Add(card.localPosition);
-                siblingIndices.Add(card.GetSiblingIndex());
             }
 
             for (int i = childCount - 1; i > 0; i--)
             {
                 int randomIndex = UnityEngine.Random.Range(0, i + 1);
-                Vector3 tempPos = positions[i];
-
-                positions[i] = positions[randomIndex];
-                positions[randomIndex] = tempPos;
-
-                int tempIndex = siblingIndices[i];
-
-                siblingIndices[i] = siblingIndices[randomIndex];
-                siblingIndices[randomIndex] = tempIndex;
+                (positions[i], positions[randomIndex]) = (positions[randomIndex], positions[i]);
             }
 
-            Sequence shuffleSequence = DOTween.Sequence();
-
-            _audioService.PlaySound(SoundType.Shuffle);
+            var cardTargets = new List<(Transform card, Vector3 targetPos)>(childCount);
 
             for (int i = 0; i < childCount; i++)
-            {
-                Transform card = cards[i];
+                cardTargets.Add((cards[i], positions[i]));
 
-                card.SetSiblingIndex(siblingIndices[i]);
-                shuffleSequence.Join(card.DOLocalMove(positions[i], _shuffleDuration).SetEase(_shuffleEaseType));
+            cardTargets.Sort((a, b) =>
+            {
+                if (Mathf.Abs(a.targetPos.z - b.targetPos.z) > 0.01f)
+                    return b.targetPos.z.CompareTo(a.targetPos.z);
+
+                return b.targetPos.y.CompareTo(a.targetPos.y);
+            });
+
+            Sequence shuffleSequence = DOTween.Sequence();
+            _audioService.PlaySound(SoundType.Shuffle);
+
+            for (int i = 0; i < cardTargets.Count; i++)
+            {
+                Transform card = cardTargets[i].card;
+                Vector3 targetPos = cardTargets[i].targetPos;
+
+                card.SetSiblingIndex(i + 1);
+                shuffleSequence.Join(card.DOLocalMove(targetPos, _shuffleDuration).SetEase(_shuffleEaseType));
             }
 
             shuffleSequence.OnComplete(() =>
@@ -290,13 +290,7 @@ namespace Cards.Gameplay
             float width = screenCorner2.x - screenCorner0.x;
             float height = screenCorner2.y - screenCorner0.y;
 
-            float newWidth = width * _sizeMultiplier;
-            float newHeight = height * _sizeMultiplier;
-
-            float offsetX = (width - newWidth) / _centerCoefficient;
-            float offsetY = (height - newHeight) / _centerCoefficient;
-
-            return new Rect(screenCorner0.x + offsetX, screenCorner0.y + offsetY, newWidth, newHeight);
+            return new Rect(screenCorner0.x, screenCorner0.y, width, height);
         }
 
         private Vector2 GetCanvasPosition(CardNode node, float width, float height)

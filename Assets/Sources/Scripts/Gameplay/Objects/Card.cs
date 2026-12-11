@@ -1,8 +1,6 @@
 using System;
 using Cards.Services;
-using Cysharp.Threading.Tasks;
 using DG.Tweening;
-using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using Zenject;
@@ -38,6 +36,7 @@ namespace Cards.Gameplay
         private Transform _gameplayContainer;
 
         private AnimationService _animationService;
+        private InputService _input;
 
         private int _id;
         private bool _inBank = false;
@@ -54,12 +53,18 @@ namespace Cards.Gameplay
         public bool IsCleared => _isCleared;
 
         [Inject]
-        public void Construct(Field field, Bank bank, GameplayContainer gameplayContainer, AnimationService animationService)
+        public void Construct(
+            Field field,
+            Bank bank,
+            GameplayContainer gameplayContainer,
+            AnimationService animationService,
+            InputService input)
         {
             _field = field;
             _bank = bank;
             _gameplayContainer = gameplayContainer.transform;
             _animationService = animationService;
+            _input = input;
 
             _animationService.AddSequence(_mainSequence);
 
@@ -69,6 +74,9 @@ namespace Cards.Gameplay
 
         public override void HandleClick()
         {
+            if (_bank.IsFull || _input.IsActive == false)
+                return;
+
             if (_field.IsCardOverlapped(this))
             {
                 _mainSequence?.Kill();
